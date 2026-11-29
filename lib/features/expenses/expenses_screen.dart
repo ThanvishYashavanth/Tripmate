@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:tripmate/core/theme/app_colors.dart';
+import 'package:tripmate/core/utils/trip_helpers.dart';
 import 'package:tripmate/models/expense_model.dart';
 import 'package:tripmate/models/trip_model.dart';
 import 'package:tripmate/services/firestore_service.dart';
@@ -21,7 +22,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   bool _saving = false;
 
   static const List<String> _categories = [
-    'Stay', 'Food', 'Activities', 'Shopping', 'Tickets', 'Other',
+    'Stay',
+    'Food',
+    'Activities',
+    'Shopping',
+    'Tickets',
+    'Other',
   ];
 
   @override
@@ -69,7 +75,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   TextFormField(
                     controller: titleController,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(labelText: 'Expense name'),
+                    decoration: const InputDecoration(
+                      labelText: 'Expense name',
+                    ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Enter an expense name'
                         : null,
@@ -77,14 +85,18 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: amountController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Amount',
                       prefixText: '₹ ',
                     ),
                     validator: (value) {
                       final amount = double.tryParse(value?.trim() ?? '');
-                      if (amount == null || amount <= 0) return 'Enter a valid amount';
+                      if (amount == null || amount <= 0) {
+                        return 'Enter a valid amount';
+                      }
                       return null;
                     },
                   ),
@@ -92,10 +104,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: category,
                     decoration: const InputDecoration(labelText: 'Category'),
-                    items: _categories.map((item) => DropdownMenuItem(
-                      value: item,
-                      child: Text(item),
-                    )).toList(),
+                    items: _categories
+                        .map(
+                          (item) =>
+                              DropdownMenuItem(value: item, child: Text(item)),
+                        )
+                        .toList(),
                     onChanged: (value) {
                       if (value != null) setDialogState(() => category = value);
                     },
@@ -110,10 +124,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       final picked = await showDatePicker(
                         context: dialogContext,
                         initialDate: date,
-                        firstDate: widget.trip.startDate.subtract(const Duration(days: 365)),
+                        firstDate: widget.trip.startDate.subtract(
+                          const Duration(days: 365),
+                        ),
                         lastDate: DateTime.now().isAfter(widget.trip.endDate)
                             ? DateTime.now()
-                            : widget.trip.endDate.add(const Duration(days: 365)),
+                            : widget.trip.endDate.add(
+                                const Duration(days: 365),
+                              ),
                       );
                       if (picked != null) setDialogState(() => date = picked);
                     },
@@ -121,7 +139,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   TextFormField(
                     controller: notesController,
                     maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Notes (optional)'),
+                    decoration: const InputDecoration(
+                      labelText: 'Notes (optional)',
+                    ),
                   ),
                 ],
               ),
@@ -167,9 +187,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       await _firestore.saveExpense(userId: userId, expense: expense);
       if (!mounted) return;
       setState(_reload);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Expense saved.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Expense saved.')));
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -193,7 +212,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         title: const Text('Delete expense?'),
         content: Text('Delete "${expense.title}" from this trip?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(context, true),
@@ -243,10 +265,15 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Unable to load expenses: ${snapshot.error}'));
+            return Center(
+              child: Text('Unable to load expenses: ${snapshot.error}'),
+            );
           }
           final expenses = snapshot.data ?? [];
-          final total = expenses.fold<double>(0, (sum, item) => sum + item.amount);
+          final total = expenses.fold<double>(
+            0,
+            (sum, item) => sum + item.amount,
+          );
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -261,13 +288,32 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('TOTAL TRIP SPENDING', style: TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1)),
+                      const Text(
+                        'TOTAL TRIP SPENDING',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          letterSpacing: 1,
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      Text(NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2).format(total),
-                        style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.bold)),
+                      Text(
+                        NumberFormat.currency(
+                          locale: 'en_IN',
+                          symbol: '₹',
+                          decimalDigits: 2,
+                        ).format(total),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text('${expenses.length} recorded ${expenses.length == 1 ? 'expense' : 'expenses'}',
-                        style: const TextStyle(color: Colors.white70)),
+                      Text(
+                        '${expenses.length} recorded ${expenses.length == 1 ? 'expense' : 'expenses'}',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
                     ],
                   ),
                 ),
@@ -277,47 +323,82 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     padding: EdgeInsets.only(top: 70),
                     child: Column(
                       children: [
-                        Icon(Icons.receipt_long_outlined, size: 54, color: AppColors.textSecondary),
+                        Icon(
+                          Icons.receipt_long_outlined,
+                          size: 54,
+                          color: AppColors.textSecondary,
+                        ),
                         SizedBox(height: 14),
-                        Text('No expenses recorded', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                        Text(
+                          'No expenses recorded',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         SizedBox(height: 6),
-                        Text('Add your first trip expense to track spending.', textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.textSecondary)),
+                        Text(
+                          'Add your first trip expense to track spending.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
                       ],
                     ),
                   )
                 else
-                  ...expenses.map((expense) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    elevation: 0,
-                    color: Colors.white,
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: AppColors.primaryLight,
-                        child: Icon(_categoryIcon(expense.category), color: AppColors.primary),
-                      ),
-                      title: Text(expense.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text('${expense.category} · ${DateFormat('dd MMM yyyy').format(expense.date)}${expense.notes.isEmpty ? '' : '\n${expense.notes}'}'),
-                      isThreeLine: expense.notes.isNotEmpty,
-                      trailing: SizedBox(
-                        width: 112,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0).format(expense.amount),
-                              style: const TextStyle(fontWeight: FontWeight.bold)),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              tooltip: 'Delete expense',
-                              onPressed: () => _deleteExpense(expense),
-                              icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.error),
-                            ),
-                          ],
+                  ...expenses.map(
+                    (expense) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      elevation: 0,
+                      color: Colors.white,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: AppColors.primaryLight,
+                          child: Icon(
+                            _categoryIcon(expense.category),
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        title: Text(
+                          expense.title,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          '${expense.category} · ${TripHelpers.formatDate(expense.date)}${expense.notes.isEmpty ? '' : '\n${expense.notes}'}',
+                        ),
+                        isThreeLine: expense.notes.isNotEmpty,
+                        trailing: SizedBox(
+                          width: 112,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                NumberFormat.currency(
+                                  locale: 'en_IN',
+                                  symbol: '₹',
+                                  decimalDigits: 0,
+                                ).format(expense.amount),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Delete expense',
+                                onPressed: () => _deleteExpense(expense),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: AppColors.error,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  )),
+                  ),
               ],
             ),
           );
