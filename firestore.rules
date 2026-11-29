@@ -1,0 +1,390 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==================================================
+    // Authentication and roles
+    // ==================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function ownsUser(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.role == 'admin';
+    }
+
+    function isApprovedVendor(userId) {
+      return exists(
+        /databases/$(database)/documents/users/$(userId)
+      )
+      && get(
+        /databases/$(database)/documents/users/$(userId)
+      ).data.role == 'vendor';
+    }
+
+    // ==================================================
+    // User profile validation
+    // ==================================================
+
+    function validCustomerProfile(userId) {
+      return ownsUser(userId)
+        && request.resource.data.keys().hasAll([
+          'fullName',
+          'email',
+          'createdAt',
+          'photoUrl',
+          'phoneNumber',
+          'country',
+          'role'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'fullName',
+          'email',
+          'createdAt',
+          'photoUrl',
+          'phoneNumber',
+          'country',
+          'role'
+        ])
+        && request.resource.data.role == 'customer'
+        && request.resource.data.fullName is string
+        && request.resource.data.email is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.photoUrl is string
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.country is string;
+    }
+
+    function validProfileUpdate(userId) {
+      return ownsUser(userId)
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'fullName',
+            'email',
+            'photoUrl',
+            'phoneNumber',
+            'country'
+          ])
+        && request.resource.data.fullName is string
+        && request.resource.data.email is string
+        && request.resource.data.photoUrl is string
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.country is string;
+    }
+
+    // Vendor promotion is allowed only as part of an atomic
+    // admin transaction that approves the matching application.
+    function adminCanPromoteVendor(userId) {
+      return isAdmin()
+        && resource.data.role == 'customer'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['role'])
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasAny(['role'])
+        && request.resource.data.role == 'vendor'
+        && get(
+          /databases/$(database)/documents/vendorApplications/$(userId)
+        ).data.status == 'pending'
+        && getAfter(
+          /databases/$(database)/documents/vendorApplications/$(userId)
+        ).data.status == 'approved'
+        && getAfter(
+          /databases/$(database)/documents/vendorApplications/$(userId)
+        ).data.ownerUid == userId
+        && getAfter(
+          /databases/$(database)/documents/vendorApplications/$(userId)
+        ).data.reviewedBy == request.auth.uid;
+    }
+
+    // ==================================================
+    // User profiles and saved trips
+    // ==================================================
+
+    match /users/{userId} {
+      allow get: if ownsUser(userId) || isAdmin();
+      allow list: if false;
+
+      allow create: if validCustomerProfile(userId);
+
+      allow update: if validProfileUpdate(userId)
+        || adminCanPromoteVendor(userId);
+
+      allow delete: if false;
+
+      match /trips/{tripId} {
+        allow read, create, update, delete: if ownsUser(userId);
+
+        match /stops/{stopId} {
+          allow read, create, update, delete: if ownsUser(userId);
+        }
+
+        match /expenses/{expenseId} {
+          allow read, create, update, delete: if ownsUser(userId);
+        }
+
+        match /{document=**} {
+          allow read, write: if false;
+        }
+      }
+
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // ==================================================
+    // Vendor applications
+    // ==================================================
+
+    match /vendorApplications/{userId} {
+      allow get: if ownsUser(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if ownsUser(userId)
+        && request.resource.data.keys().hasAll([
+          'ownerUid',
+          'businessName',
+          'category',
+          'phoneNumber',
+          'description',
+          'address',
+          'latitude',
+          'longitude',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'ownerUid',
+          'businessName',
+          'category',
+          'phoneNumber',
+          'description',
+          'address',
+          'latitude',
+          'longitude',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.businessName is string
+        && request.resource.data.businessName.size() > 0
+        && request.resource.data.category in [
+          'Hotel',
+          'Restaurant',
+          'Homestay',
+          'Resort',
+          'Travel Agency',
+          'Other'
+        ]
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.description is string
+        && request.resource.data.address is string
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && request.resource.data.createdAt is timestamp;
+
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && resource.data.ownerUid == userId
+        && request.resource.data.ownerUid == userId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
+        && (
+          request.resource.data.status == 'rejected'
+          || (
+            request.resource.data.status == 'approved'
+            && getAfter(
+              /databases/$(database)/documents/users/$(userId)
+            ).data.role == 'vendor'
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ==================================================
+    // Vendor listings
+    // ==================================================
+
+    function validNewVendorListing() {
+      return request.resource.data.keys().hasAll([
+        'ownerUid',
+        'businessName',
+        'category',
+        'description',
+        'phoneNumber',
+        'address',
+        'price',
+        'latitude',
+        'longitude',
+        'status',
+        'viewsCount',
+        'createdAt',
+        'updatedAt'
+      ])
+      && request.resource.data.keys().hasOnly([
+        'ownerUid',
+        'businessName',
+        'category',
+        'description',
+        'phoneNumber',
+        'address',
+        'price',
+        'latitude',
+        'longitude',
+        'status',
+        'viewsCount',
+        'createdAt',
+        'updatedAt'
+      ])
+      && request.resource.data.ownerUid == request.auth.uid
+      && request.resource.data.businessName is string
+      && request.resource.data.businessName.size() > 0
+      && request.resource.data.category in [
+        'Hotel',
+        'Restaurant',
+        'Homestay',
+        'Resort',
+        'Travel Agency',
+        'Other'
+      ]
+      && request.resource.data.description is string
+      && request.resource.data.phoneNumber is string
+      && request.resource.data.address is string
+      && request.resource.data.price is number
+      && request.resource.data.price >= 0
+      && request.resource.data.latitude is number
+      && request.resource.data.latitude >= -90
+      && request.resource.data.latitude <= 90
+      && request.resource.data.longitude is number
+      && request.resource.data.longitude >= -180
+      && request.resource.data.longitude <= 180
+      && request.resource.data.status == 'published'
+      && request.resource.data.viewsCount is int
+      && request.resource.data.viewsCount == 0
+      && request.resource.data.createdAt is timestamp
+      && request.resource.data.updatedAt is timestamp;
+    }
+
+    function validVendorListingEdit() {
+      return request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'businessName',
+            'category',
+            'description',
+            'phoneNumber',
+            'address',
+            'price',
+            'latitude',
+            'longitude',
+            'updatedAt'
+          ])
+        && request.resource.data.businessName is string
+        && request.resource.data.businessName.size() > 0
+        && request.resource.data.category in [
+          'Hotel',
+          'Restaurant',
+          'Homestay',
+          'Resort',
+          'Travel Agency',
+          'Other'
+        ]
+        && request.resource.data.description is string
+        && request.resource.data.phoneNumber is string
+        && request.resource.data.address is string
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    match /vendorListings/{listingId} {
+      // Vendors can read their own listings.
+      // Public queries must filter for published status.
+      allow get, list: if (
+        isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+      )
+      || (
+        resource.data.status == 'published'
+      )
+      || isAdmin();
+
+      // Only approved vendors can create listings.
+      allow create: if isSignedIn()
+        && isApprovedVendor(request.auth.uid)
+        && validNewVendorListing();
+
+      // Vendors can edit only their own listings.
+      // Ownership, publication status, views and creation time
+      // cannot be changed through this edit rule.
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && isApprovedVendor(request.auth.uid)
+        && resource.data.status == 'published'
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.viewsCount == resource.data.viewsCount
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validVendorListingEdit();
+
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && isApprovedVendor(request.auth.uid);
+    }
+
+    // ==================================================
+    // Public Explore data
+    // ==================================================
+
+    match /destinations/{destinationId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /hotels/{hotelId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /restaurants/{restaurantId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ==================================================
+    // Deny everything else
+    // ==================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
