@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'package:tripmate/core/config/app_config.dart';
 import 'package:tripmate/models/user_model.dart';
 
 class AuthService {
@@ -13,12 +14,10 @@ class AuthService {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  // Replace this with your actual Web OAuth Client ID from Google Cloud.
-  static const String _googleServerClientId =
-      '868666284113-6cuqeaf5r4vqn94evolsdalotn0t2odq.apps.googleusercontent.com';
-
   // Initialize Google Sign-In only once.
   static Future<void>? _googleSignInInitialization;
+
+  String get _googleServerClientId => AppConfig.googleServerClientId;
 
   User? get currentUser => _auth.currentUser;
 

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:tripmate/core/routing/route_names.dart';
 import 'package:tripmate/core/theme/app_colors.dart';
+import 'package:tripmate/core/utils/trip_helpers.dart';
 import 'package:tripmate/features/trips/trip_detail_screen.dart';
 import 'package:tripmate/models/trip_model.dart';
 import 'package:tripmate/services/firestore_service.dart';
@@ -57,47 +58,13 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     });
   }
 
-  String _formatDate(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
-  }
+  String _formatDate(DateTime date) => TripHelpers.formatDate(date);
 
-  String _getStatus(TripModel trip) {
-    if (trip.isCompleted) {
-      return 'Completed';
-    }
+  String _getStatus(TripModel trip) => TripHelpers.statusLabel(trip);
 
-    if (trip.isCancelled) {
-      return 'Cancelled';
-    }
+  Color _getStatusColor(TripModel trip) => TripHelpers.statusColor(trip);
 
-    return 'Planned';
-  }
-
-  Color _getStatusColor(TripModel trip) {
-    if (trip.isCompleted) {
-      return Colors.green;
-    }
-
-    if (trip.isCancelled) {
-      return Colors.red;
-    }
-
-    return AppColors.primary;
-  }
-
-  IconData _getStatusIcon(TripModel trip) {
-    if (trip.isCompleted) {
-      return Icons.check_circle_outline;
-    }
-
-    if (trip.isCancelled) {
-      return Icons.cancel_outlined;
-    }
-
-    return Icons.event_note_outlined;
-  }
+  IconData _getStatusIcon(TripModel trip) => TripHelpers.statusIcon(trip);
 
   List<TripModel> _filterTrips(List<TripModel> trips) {
     if (_selectedFilter == 'All') {

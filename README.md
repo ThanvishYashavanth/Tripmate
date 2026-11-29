@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # TripMate
 
 TripMate is a cross-platform travel-planning application built with **Flutter** and
@@ -116,3 +117,6 @@ Firestore documents) and `ExpenseModel`.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+=======
+# Tripmate
+>>>>>>> d55401d4a945717706acde86c3348d0f02e4b0e5

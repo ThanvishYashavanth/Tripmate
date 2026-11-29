@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'package:tripmate/core/config/app_config.dart';
 import 'package:tripmate/data/notification_data.dart';
 import 'package:tripmate/services/firestore_service.dart';
 
@@ -26,11 +27,9 @@ class NotificationService {
 
   final FirestoreService _firestoreService = FirestoreService();
 
-  // Keep your actual Firebase Web Push public VAPID key here.
-  // Do not share the key in chat.
-  // Android does not use this key.
-  static const String _webVapidKey =
-      'BN5nGoQfBEiJAJypx8lt8gX-hxXzv7rsjtic_WYy1hnBTKFJpLj9JvHe-zHt0-JqNngfkSSK1pyYh-Loaewlogk';
+  // Public Web Push VAPID key loaded from AppConfig (environment variable or
+  // placeholder). Android does not use this key.
+  String get _webVapidKey => AppConfig.webVapidKey;
 
   Future<void>? _initialization;
   bool _initialized = false;

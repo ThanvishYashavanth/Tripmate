@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tripmate/core/theme/app_colors.dart';
+import 'package:tripmate/core/utils/trip_helpers.dart';
 import 'package:tripmate/features/trips/itinerary_screen.dart';
 import 'package:tripmate/features/expenses/expenses_screen.dart';
 import 'package:tripmate/models/trip_model.dart';
@@ -9,47 +10,13 @@ class TripDetailScreen extends StatelessWidget {
 
   final TripModel trip;
 
-  String _formatDate(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
-  }
+  String _formatDate(DateTime date) => TripHelpers.formatDate(date);
 
-  Color _getStatusColor() {
-    if (trip.isCompleted) {
-      return Colors.green;
-    }
+  Color _getStatusColor() => TripHelpers.statusColor(trip);
 
-    if (trip.isCancelled) {
-      return Colors.red;
-    }
+  String _getStatusText() => TripHelpers.statusLabel(trip);
 
-    return AppColors.primary;
-  }
-
-  String _getStatusText() {
-    if (trip.isCompleted) {
-      return 'Completed';
-    }
-
-    if (trip.isCancelled) {
-      return 'Cancelled';
-    }
-
-    return 'Planned';
-  }
-
-  IconData _getStatusIcon() {
-    if (trip.isCompleted) {
-      return Icons.check_circle_outline;
-    }
-
-    if (trip.isCancelled) {
-      return Icons.cancel_outlined;
-    }
-
-    return Icons.event_note_outlined;
-  }
+  IconData _getStatusIcon() => TripHelpers.statusIcon(trip);
 
   void _openItinerary(BuildContext context) {
     Navigator.push(
